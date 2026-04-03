@@ -1,0 +1,59 @@
+# Render.com конфигурация
+# Документация: https://render.com/docs/blueprint-spec
+
+services:
+  # Telegram Bot
+  - type: worker
+    name: telegram-shop-bot
+    env: python
+    region: frankfurt  # Ближайший регион к РФ
+    plan: free
+    branch: main  # Ветка для деплоя
+    buildCommand: pip install -r requirements.txt && alembic upgrade head
+    startCommand: python -m app.main
+    envVars:
+      - key: BOT_TOKEN
+        sync: false  # Заполняется вручную
+      - key: ADMIN_IDS
+        sync: false
+      - key: POSTGRES_HOST
+        fromDatabase:
+          name: telegram-shop-db
+          property: host
+      - key: POSTGRES_PORT
+        fromDatabase:
+          name: telegram-shop-db
+          property: port
+      - key: POSTGRES_DB
+        fromDatabase:
+          name: telegram-shop-db
+          property: database
+      - key: POSTGRES_USER
+        fromDatabase:
+          name: telegram-shop-db
+          property: user
+      - key: POSTGRES_PASSWORD
+        fromDatabase:
+          name: telegram-shop-db
+          property: password
+      - key: REDIS_HOST
+        sync: false  # Заполняется вручную (Redis Cloud)
+      - key: REDIS_PORT
+        sync: false
+      - key: REDIS_DB
+        value: "0"
+      - key: PAYMENT_PROVIDER_TOKEN
+        sync: false
+      - key: LOG_LEVEL
+        value: INFO
+      - key: LOG_FILE
+        value: logs/bot.log
+
+databases:
+  # Бесплатная PostgreSQL база данных
+  - name: telegram-shop-db
+    databaseName: telegram_shop
+    user: postgres
+    plan: free
+    region: frankfurt
+    ipAllowList: []  # Разрешить доступ отовсюду (можно ограничить)

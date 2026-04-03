@@ -1,0 +1,74 @@
+# Docker Compose для запуска всех сервисов
+# Команда: docker-compose up -d
+
+version: '3.8'
+
+services:
+  # Telegram бот
+  bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: telegram_shop_bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./logs:/app/logs
+    networks:
+      - shop_network
+
+  # PostgreSQL
+  db:
+    image: postgres:16-alpine
+    container_name: telegram_shop_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-telegram_shop}
+    ports:
+      - "5432:5432"  # Для отладки, можно убрать в продакшене
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-telegram_shop}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - shop_network
+
+  # Redis
+  redis:
+    image: redis:7-alpine
+    container_name: telegram_shop_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"  # Для отладки
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - shop_network
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+
+networks:
+  shop_network:
+    driver: bridge
